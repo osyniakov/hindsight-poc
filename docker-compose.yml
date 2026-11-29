@@ -1,0 +1,36 @@
+# Team Hindsight server: API :8888, control-plane UI :9999, external Postgres+pgvector.
+# Usage: cp .env.example .env && edit && docker compose up -d
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hindsight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: hindsight
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hindsight"]
+      interval: 5s
+      retries: 10
+
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:latest   # pin a version tag for production
+    restart: unless-stopped
+    shm_size: 1gb
+    stop_grace_period: 75s
+    depends_on: {db: {condition: service_healthy}}
+    ports: ["8888:8888", "9999:9999"]
+    environment:
+      HINDSIGHT_API_DATABASE_URL: postgresql://hindsight:${POSTGRES_PASSWORD}@db:5432/hindsight
+      HINDSIGHT_API_LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      HINDSIGHT_API_LLM_API_KEY: ${LLM_API_KEY:?set in .env}
+      HINDSIGHT_API_LLM_MODEL: ${LLM_MODEL:-gpt-5-mini}
+      HINDSIGHT_API_WORKER_ID: team-kb-1
+      # Require a bearer key on REST + MCP
+      HINDSIGHT_API_TENANT_EXTENSION: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
+      HINDSIGHT_API_TENANT_API_KEY: ${HINDSIGHT_API_KEY:?set in .env}
+      HINDSIGHT_CP_ACCESS_KEY: ${HINDSIGHT_API_KEY}
+    volumes: [hfdata:/home/hindsight/.pg0]
+
+volumes: {pgdata: {}, hfdata: {}}

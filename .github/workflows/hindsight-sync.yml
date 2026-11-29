@@ -1,0 +1,30 @@
+name: Sync wiki to Hindsight
+on:
+  push:
+    branches: [main]
+    paths: ["wiki/**", "raw/**"]
+  workflow_dispatch:
+    inputs:
+      full: {description: "Resync everything", type: boolean, default: false}
+
+jobs:
+  lint-and-sync:
+    runs-on: ubuntu-latest
+    env:
+      HINDSIGHT_URL: ${{ secrets.HINDSIGHT_URL }}
+      HINDSIGHT_API_KEY: ${{ secrets.HINDSIGHT_API_KEY }}
+      HINDSIGHT_BANK: ${{ vars.HINDSIGHT_BANK || 'team-kb' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python3 tools/lint.py
+      - name: Sync
+        run: |
+          if [ "${{ inputs.full }}" = "true" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            python3 tools/hindsight_sync.py --all --raw
+          else
+            python3 tools/hindsight_sync.py --raw --since "${{ github.event.before }}"
+          fi

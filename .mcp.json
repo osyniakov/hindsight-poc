@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "hindsight": {
+      "type": "http",
+      "url": "${HINDSIGHT_URL:-http://localhost:8888}/mcp/${HINDSIGHT_BANK:-team-kb}/",
+      "headers": { "Authorization": "Bearer ${HINDSIGHT_API_KEY}" }
+    }
+  }
+}
